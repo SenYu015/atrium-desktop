@@ -500,23 +500,23 @@ struct BarRender {
     void UpdateQuality(double workMs)
     {
         if (workMs > kDegradeWorkMs) {
-            ++slowFrames_;
-            fastFrames_ = 0;
+            ++slowFrames;
+            fastFrames = 0;
         } else if (workMs < kRestoreWorkMs) {
-            ++fastFrames_;
-            slowFrames_ = std::max(0, slowFrames_ - 1);
+            ++fastFrames;
+            slowFrames = std::max(0, slowFrames - 1);
         } else {
-            slowFrames_ = std::max(0, slowFrames_ - 1);
-            fastFrames_ = 0;
+            slowFrames = std::max(0, slowFrames - 1);
+            fastFrames = 0;
         }
-        if (!degraded_ && slowFrames_ >= kDegradeAfterFrames) {
-            degraded_ = true;
-            fastFrames_ = 0;
-            degradedAtMs_ = GetTickCount64();
+        if (!degraded && slowFrames >= kDegradeAfterFrames) {
+            degraded = true;
+            fastFrames = 0;
+            degradedAtMs = GetTickCount64();
             Log(L"render: adaptive quality lowered after %.1f ms frames; 30 fps backdrop, ink readback paused", workMs);
-        } else if (degraded_ && fastFrames_ >= kRestoreAfterFrames && GetTickCount64() - degradedAtMs_ >= kDegradedHoldMs) {
-            degraded_ = false;
-            slowFrames_ = 0;
+        } else if (degraded && fastFrames >= kRestoreAfterFrames && GetTickCount64() - degradedAtMs >= kDegradedHoldMs) {
+            degraded = false;
+            slowFrames = 0;
             Log(L"render: adaptive quality restored after %.1f ms frames", workMs);
         }
     }
@@ -584,7 +584,7 @@ struct BarRender {
                                  genieBarDirty || (hadBackdrop && (now - lastPresent > kStaleMs));
         const bool staticText = snap.generation == drawnGeneration && textKey == drawnText && dark == drawnDark && darkIcons == drawnDarkIcons;
         const bool noOwedAnim = !anim.Any() && !genieBarDirty && !panelsMoving && !wasGlass && !wasBody && !wasMusic && !barOwed && !owedBody && !owedMusic;
-        const bool backdropDirtyOnly = degraded_ && backdropDirty && staticText && noOwedAnim;
+        const bool backdropDirtyOnly = degraded && backdropDirty && staticText && noOwedAnim;
         if (backdropDirtyOnly && nowMs - lastPresentMs < kDegradedFrameIntervalMs) {
             pendingBackdropDirty = true; // the next compositor tick still owes this backdrop
             ++stats.skipped;
@@ -767,8 +767,8 @@ struct BarRender {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         CopyLatestSnapshot();
-        renderer.SetDegraded(degraded_);
-        panelHost.SetDegraded(degraded_);
+        renderer.SetDegraded(degraded);
+        panelHost.SetDegraded(degraded);
         if (CaptureSourceChanged()) {
             stop = Bar::SessionEnd::Switch; // selected display or its capture source changed
             return false;
@@ -953,9 +953,9 @@ struct BarRender {
     RECT backdropAt{};
     bool missedFrame = false;
     bool panelsMoving = false, barOwed = false, paused = false, anyScreenPaused = false, wasHidden = false;
-    bool degraded_ = false;       // busy-machine quality: 30 fps backdrop, no new ink readback
-    int slowFrames_ = 0, fastFrames_ = 0;
-    ULONGLONG degradedAtMs_ = 0;  // hold the degraded state long enough to be useful
+    bool degraded = false;       // busy-machine quality: 30 fps backdrop, no new ink readback
+    int slowFrames = 0, fastFrames = 0;
+    ULONGLONG degradedAtMs = 0;  // hold the degraded state long enough to be useful
     ULONGLONG duplicationRetryAtMs = 0;
     bool duplicationRetryLogged = false;
     bool genieActive = false;

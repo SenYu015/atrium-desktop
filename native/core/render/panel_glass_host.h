@@ -95,6 +95,14 @@ public:
     bool AnyCaptureRequiresPolling() const;
     bool AnyReadbackPending() const;
     void SetDesktopPaused(bool paused);
+    void SetDegraded(bool on)
+    {
+        degraded_ = on;
+        for (auto& [hwnd, state] : panels_)
+            if (state.renderer)
+                state.renderer->SetDegraded(on);
+    }
+    bool Degraded() const { return degraded_; }
     bool HasActiveDesktopPanel() const { return hasActiveDesktopPanel_; }
     bool DesktopBackdropPending() const;
     void NoteOwnWindowsVisible(bool visible) { mayShowInCapture_ = visible; }
@@ -147,6 +155,7 @@ private:
         float sdrWhiteScale = 1.0f;
         bool fresh = false;
         bool partialCopy = false;
+        double fullCopiedAtMs = -1e9; // periodic full-monitor refresh for live sources
     };
 
     StepResult SyncPanelCaptures(const std::vector<GlassPanel>& panels, bool barKeepsOwnWindowsOut, const std::wstring& widgetBackdrop);
@@ -179,6 +188,7 @@ private:
     double keptMs_ = -1e9;
     double slowLogged_ = -1e9;
     bool inkDue_ = false;
+    bool degraded_ = false;
     bool desktopPaused_ = false;
     bool hasActiveDesktopPanel_ = false;
     unsigned backupCopyCount_ = 0;

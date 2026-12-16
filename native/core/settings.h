@@ -229,6 +229,7 @@ struct Settings {
     bool trayHost = true;            // Atrium receives the apps' tray icons itself (shell/tray_host.h)
     bool remoteVisible = false;      // remote-control apps see Atrium; the glass shows the wallpaper
     bool remoteAuto = true; // recognize RustDesk and UU unless forced on
+    std::wstring gpuPreference = L"auto"; // auto | power | high: per-app graphics preference
     bool pauseDuringGames = false;   // suspend Atrium while a game runs; resume when it exits
     bool startOnLogin = true;        // independent of starting/stopping the current session
     std::wstring startupMode = L"run"; // run (HKCU Run entry) | task (Task Scheduler logon task)

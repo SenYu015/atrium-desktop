@@ -6,6 +6,7 @@
 #include <windows.graphics.capture.interop.h>
 #include <windows.graphics.directx.direct3d11.interop.h>
 
+#include <cwchar>
 #include <utility>
 #include <vector>
 
@@ -100,19 +101,31 @@ MonitorColorInfo QueryMonitorColorInfo(HMONITOR monitor)
     return {};
 }
 
-bool PreferPowerSavingGpu()
+void ApplyGpuPreference(const std::wstring& preference)
 {
+    // The default ("auto") must not touch a user's graphics setting. Only an
+    // explicit change writes the per-app value, and each value is written once.
+    static std::wstring applied = L"auto";
+    if (preference == applied)
+        return;
+    const wchar_t* value = nullptr;
+    if (preference == L"high")
+        value = L"GpuPreference=2;";
+    else if (preference == L"power")
+        value = L"GpuPreference=1;";
+    else if (preference == L"auto")
+        value = L"GpuPreference=0;";
+    else
+        return;
     const std::wstring exe = ModulePath();
     if (exe.empty())
-        return false;
+        return;
     const wchar_t* key = L"Software\\Microsoft\\DirectX\\UserGpuPreferences";
-    DWORD size = 0;
-    if (RegGetValueW(HKEY_CURRENT_USER, key, exe.c_str(), RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS)
-        return false; // the user chose already
-    const wchar_t value[] = L"GpuPreference=1;";
-    LSTATUS e = RegSetKeyValueW(HKEY_CURRENT_USER, key, exe.c_str(), REG_SZ, value, sizeof(value));
-    Log(L"capture: graphics preference \"power saving\" for %s %s", exe.c_str(), e == ERROR_SUCCESS ? L"set (from the next start)" : L"could not be set");
-    return e == ERROR_SUCCESS;
+    const LSTATUS e = RegSetKeyValueW(HKEY_CURRENT_USER, key, exe.c_str(), REG_SZ, value, (wcslen(value) + 1) * sizeof(wchar_t));
+    Log(L"capture: graphics preference %s for %s %s", preference.c_str(), exe.c_str(),
+        e == ERROR_SUCCESS ? L"set (from the next start)" : L"could not be set");
+    if (e == ERROR_SUCCESS)
+        applied = preference;
 }
 
 std::atomic<bool> g_remoteVisible{false};

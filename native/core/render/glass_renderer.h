@@ -110,6 +110,10 @@ public:
     void Resize(int width, int height);
     void Commit();
     void SetOffset(POINT offset);
+    // Adaptive quality: skip the ink comparison/readback and reuse the last
+    // mip chain while the machine is busy. Input and animation still present.
+    void SetDegraded(bool on) { degraded_ = on; }
+    bool Degraded() const { return degraded_; }
     int Width() const { return w_; }
     int Height() const { return h_; }
 
@@ -199,6 +203,8 @@ private:
     int gridW_ = 1, gridH_ = 1;
     bool comparisonPending_ = false; // the newest ROI, deferred while all slots are in flight
     bool mipsDirty_ = false;
+    bool degraded_ = false;          // busy-machine mode: no new compare/mip work
+    ULONGLONG lastCompareMs_ = 0;    // 30 Hz cap on compare + staging readback
     bool QueueComparison();
     bool ReadSlot(int slot, Readback& out);
 

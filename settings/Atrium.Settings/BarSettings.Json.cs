@@ -142,6 +142,7 @@ internal sealed partial class BarSettings
             ["hideBanners"] = HideBanners,
             ["remoteVisible"] = RemoteVisible,
             ["remoteAuto"] = RemoteAuto,
+            ["gpuPreference"] = GpuPreference,
             ["pauseDuringGames"] = PauseDuringGames,
             ["winKeyStart"] = WinKeyStart,
             ["winNumbers"] = WinNumbers,
@@ -366,6 +367,8 @@ internal sealed partial class BarSettings
         s.RemoteVisible = Flag("remoteVisible", f.RemoteVisible);
         s.RemoteAuto = o != null && !o.ContainsKey("remoteAuto") && (o.ContainsKey("rustDeskAuto") || o.ContainsKey("uuAuto"))
             ? Flag("rustDeskAuto", false) || Flag("uuAuto", false) : Flag("remoteAuto", f.RemoteAuto);
+        string gpu = Str("gpuPreference", f.GpuPreference);
+        s.GpuPreference = gpu is "power" or "high" ? gpu : "auto";
         s.PauseDuringGames = Flag("pauseDuringGames", f.PauseDuringGames);
         s.WinKeyStart = Flag("winKeyStart", f.WinKeyStart);
         s.WinNumbers = Flag("winNumbers", f.WinNumbers);

@@ -408,7 +408,8 @@ void GlassRenderer::UpdateBackdrop(ID3D11Texture2D* frame, int x, int y, float s
     }
     mipsDirty_ = true;
     hasBackdrop_ = true;
-    comparisonPending_ = true;
+    if (!degraded_ || !hasPresented_)
+        comparisonPending_ = true; // keep the first measurement; busy frames reuse the last grid
     QueueComparison();
 }
 
@@ -513,6 +514,8 @@ void GlassRenderer::PrepareBackdrop()
 {
     if (!mipsDirty_)
         return;
+    if (degraded_ && hasPresented_)
+        return; // the old mip chain is still a valid refraction source
     gpu_.context->GenerateMips(roiSrv_.get());
     mipsDirty_ = false;
 }
@@ -521,8 +524,15 @@ bool GlassRenderer::QueueComparison()
 {
     // A busy GPU must never make the render thread wait for a readback. Keep
     // the newest ROI and submit its comparison once Poll retires a slot.
+    // Ink switching is not a 60 Hz need: cap the comparison/readback at 30 Hz.
     if (!comparisonPending_ || !hasPresented_ || int(inFlight_.size()) == kSlots)
         return false;
+    if (degraded_)
+        return false;
+    const ULONGLONG now = GetTickCount64();
+    if (now - lastCompareMs_ < 33)
+        return false;
+    lastCompareMs_ = now;
     comparisonPending_ = false;
     PrepareBackdrop(); // coalesce mip generation too while the readback ring is full
     auto* ctx = gpu_.context.get();

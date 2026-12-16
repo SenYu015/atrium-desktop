@@ -254,6 +254,7 @@ void ReadModuleSettingsJson(const json::JsonObject& o, Settings& s)
     flag(L"trayHost", s.trayHost);
     ReadStringArrayJson(o, L"stageExcluded", s.stageExcluded);
     flag(L"remoteVisible", s.remoteVisible);
+    str(L"gpuPreference", s.gpuPreference);
     if (!o.HasKey(L"remoteAuto") && (o.HasKey(L"rustDeskAuto") || o.HasKey(L"uuAuto"))) {
         bool rust = false, uu = false;
         flag(L"rustDeskAuto", rust);
@@ -582,6 +583,7 @@ void WriteSystemJson(const json::JsonObject& o, const Settings& s)
     flag(L"hideBanners", s.hideBanners);
     flag(L"trayHost", s.trayHost);
     flag(L"remoteVisible", s.remoteVisible);
+    str(L"gpuPreference", s.gpuPreference);
     flag(L"remoteAuto", s.remoteAuto);
     flag(L"pauseDuringGames", s.pauseDuringGames);
     flag(L"winKeyStart", s.winKeyStart);
@@ -673,6 +675,8 @@ void Settings::Clamp()
         moonQuality = L"balanced";
     if (moonEdge != L"bottom")
         moonEdge = L"dock";
+    if (gpuPreference != L"power" && gpuPreference != L"high")
+        gpuPreference = L"auto";
     c(taskbarAppVolumeStep, 1, 20, d.taskbarAppVolumeStep);
     taskbarAppVolumeStep = std::round(taskbarAppVolumeStep);
     c(nearEnter, 2, 160, d.nearEnter);

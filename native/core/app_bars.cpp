@@ -265,6 +265,7 @@ void ApplyDesktopAndSystemSettings(const Settings& s)
         g_app.winNumbers = keyNumbers;
     }
     ApplyShellSettings(s);
+    ApplyGpuPreference(s.gpuPreference);
     if (s.remoteVisible != RemoteVisible()) {
         SetRemoteVisible(s.remoteVisible);
         RefreshCaptureExclusion();

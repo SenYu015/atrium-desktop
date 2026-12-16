@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <memory>
+#include <string>
 
 namespace atrium {
 
@@ -135,12 +136,12 @@ private:
     ULONGLONG colorCheckedMs_ = 0;
 };
 
-// On a hybrid laptop DXGI lists the screens only under the GPU Windows placed
-// the process on. Asks Windows (its per-app graphics preference, as in
-// Settings > System > Display > Graphics) to run Atrium on the power-saving
-// GPU, which drives the panel; from the next start. Leaves a choice the user
-// made alone. True if the preference was written.
-bool PreferPowerSavingGpu();
+// Per-app graphics preference (Settings > System > Display > Graphics):
+// "auto" leaves Windows/user choice alone, "power" = GpuPreference=1,
+// "high" = GpuPreference=2. On a hybrid laptop a mismatch can cost a lot of
+// cross-adapter copy time; controlled by the gpuPreference setting, never
+// written silently. Effective from the next start.
+void ApplyGpuPreference(const std::wstring& preference);
 
 // Atrium's windows: always out of Desktop Duplication (Atrium's own
 // backdrop); out of every other capture too unless `visible`. In remote-control

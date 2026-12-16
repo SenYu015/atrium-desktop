@@ -338,6 +338,7 @@ PanelGlassHost::StepResult PanelGlassHost::SeedStaticSecondaryCapture(HMONITOR m
 
 PanelGlassHost::StepResult PanelGlassHost::AcquirePanelCaptures(const std::vector<GlassPanel>& panels)
 {
+    const double now = ClockMs();
     for (auto& [monitor, extra] : panelCaptures_) {
         std::vector<RECT> rects;
         for (const GlassPanel& p : panels) {
@@ -374,11 +375,14 @@ PanelGlassHost::StepResult PanelGlassHost::AcquirePanelCaptures(const std::vecto
                 gpu_.context->CopyResource(extra.texture.get(), frame);
                 extra.copyBounds = extra.bounds;
                 extra.partialCopy = false;
-            } else if (!extra.source->CanReplay()) {
-                // Live screen sources (DXGI/WGC) cannot replay off-region pixels once idle, so keep the full monitor fresh.
+                extra.fullCopiedAtMs = now;
+            } else if (!extra.source->CanReplay() && now - extra.fullCopiedAtMs >= 1000.0) {
+                // Live sources cannot replay off-region pixels, but a once-a-second
+                // full snapshot plus per-frame panel crops is enough for glass.
                 gpu_.context->CopyResource(extra.texture.get(), frame);
                 extra.copyBounds = extra.bounds;
                 extra.partialCopy = false;
+                extra.fullCopiedAtMs = now;
             } else if (CopySecondaryRegion(gpu_, frame, extra.texture.get(), extra.bounds, target)) {
                 extra.copyBounds = target;
                 extra.partialCopy = !EqualRect(&target, &extra.bounds);
@@ -569,6 +573,7 @@ PanelGlassHost::StepResult PanelGlassHost::RenderSinglePanel(const GlassPanel& p
         ps.renderer = createRenderer_(gpu_, p.hwnd, bufferW, bufferH, p.desktop);
         if (!ps.renderer)
             return StepResult::Ok;
+        ps.renderer->SetDegraded(degraded_);
         created = ClockMs() - t0;
     }
     GlassRenderer& r = *ps.renderer;

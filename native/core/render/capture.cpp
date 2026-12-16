@@ -123,8 +123,7 @@ void ApplyGpuPreference(const std::wstring& preference)
     const wchar_t* key = L"Software\\Microsoft\\DirectX\\UserGpuPreferences";
     const DWORD bytes = static_cast<DWORD>((wcslen(value) + 1) * sizeof(wchar_t));
     const LSTATUS e = RegSetKeyValueW(HKEY_CURRENT_USER, key, exe.c_str(), REG_SZ, value, bytes);
-    Log(L"capture: graphics preference %s for %s %s", preference.c_str(), exe.c_str(),
-        e == ERROR_SUCCESS ? L"set (from the next start)" : L"could not be set");
+    Log(L"capture: graphics preference %s for %s %s", preference.c_str(), exe.c_str(), e == ERROR_SUCCESS ? L"set (from the next start)" : L"could not be set");
     if (e == ERROR_SUCCESS)
         applied = preference;
 }

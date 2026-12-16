@@ -580,9 +580,9 @@ struct BarRender {
         const bool needPresent = backdropDirty || snap.generation != drawnGeneration || textKey != drawnText || dark != drawnDark ||
                                  darkIcons != drawnDarkIcons || anim.Any() || wasGlass || wasBody || wasMusic || barOwed || owedBody || owedMusic ||
                                  genieBarDirty || (hadBackdrop && (now - lastPresent > kStaleMs));
-        const bool backdropDirtyOnly = degraded_ && backdropDirty && !anim.Any() && !genieBarDirty && !panelsMoving &&
-                                       snap.generation == drawnGeneration && textKey == drawnText && dark == drawnDark && darkIcons == drawnDarkIcons &&
-                                       !wasGlass && !wasBody && !wasMusic && !barOwed && !owedBody && !owedMusic;
+        const bool staticText = snap.generation == drawnGeneration && textKey == drawnText && dark == drawnDark && darkIcons == drawnDarkIcons;
+        const bool noOwedAnim = !anim.Any() && !genieBarDirty && !panelsMoving && !wasGlass && !wasBody && !wasMusic && !barOwed && !owedBody && !owedMusic;
+        const bool backdropDirtyOnly = degraded_ && backdropDirty && staticText && noOwedAnim;
         if (backdropDirtyOnly && nowMs - lastPresentMs < kDegradedFrameIntervalMs) {
             pendingBackdropDirty = true; // the next compositor tick still owes this backdrop
             ++stats.skipped;

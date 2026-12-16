@@ -19,8 +19,7 @@ D2D1_COLOR_F Rgba(uint32_t rgb, float a) { return D2D1::ColorF(rgb, a); }
 // Same compositor clock the render thread uses. DwmFlush() blocks inside DWM
 // and can stall popup animations when the compositor is busy.
 using WaitClockFn = DWORD(WINAPI*)(UINT, const HANDLE*, DWORD);
-const WaitClockFn kWaitCompositorClock =
-    reinterpret_cast<WaitClockFn>(GetProcAddress(LoadLibraryW(L"dcomp.dll"), "DCompositionWaitForCompositorClock"));
+const WaitClockFn kWaitCompositorClock = reinterpret_cast<WaitClockFn>(GetProcAddress(LoadLibraryW(L"dcomp.dll"), "DCompositionWaitForCompositorClock"));
 
 uint32_t g_tint = 0xFFFFFF;
 double g_transparency = 0.95;

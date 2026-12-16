@@ -253,6 +253,7 @@ GlassRenderer::GlassRenderer(Offscreen, Gpu gpu, int width, int height, bool ove
       sync_(0)
 {
     InitPipeline(overlay);
+    offscreen_ = true;
     CreateOffscreenTarget();
     CreateSizeDependent();
 }
@@ -527,12 +528,14 @@ bool GlassRenderer::QueueComparison()
     // Ink switching is not a 60 Hz need: cap the comparison/readback at 30 Hz.
     if (!comparisonPending_ || !hasPresented_ || int(inFlight_.size()) == kSlots)
         return false;
-    if (degraded_)
-        return false;
-    const ULONGLONG now = GetTickCount64();
-    if (now - lastCompareMs_ < 33)
-        return false;
-    lastCompareMs_ = now;
+    if (!offscreen_) {
+        if (degraded_)
+            return false;
+        const ULONGLONG now = GetTickCount64();
+        if (now - lastCompareMs_ < 33)
+            return false;
+        lastCompareMs_ = now;
+    }
     comparisonPending_ = false;
     PrepareBackdrop(); // coalesce mip generation too while the readback ring is full
     auto* ctx = gpu_.context.get();

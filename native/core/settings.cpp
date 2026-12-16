@@ -254,7 +254,8 @@ void ReadModuleSettingsJson(const json::JsonObject& o, Settings& s)
     flag(L"trayHost", s.trayHost);
     ReadStringArrayJson(o, L"stageExcluded", s.stageExcluded);
     flag(L"remoteVisible", s.remoteVisible);
-    str(L"gpuPreference", s.gpuPreference);
+    if (o.HasKey(L"gpuPreference") && o.GetNamedValue(L"gpuPreference").ValueType() == json::JsonValueType::String)
+        s.gpuPreference = std::wstring(o.GetNamedString(L"gpuPreference"));
     if (!o.HasKey(L"remoteAuto") && (o.HasKey(L"rustDeskAuto") || o.HasKey(L"uuAuto"))) {
         bool rust = false, uu = false;
         flag(L"rustDeskAuto", rust);

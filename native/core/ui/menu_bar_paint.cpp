@@ -951,6 +951,25 @@ void MenuBar::SetSysMon(const MenuBarSysMon& usage)
     }
 }
 
+void MenuBar::PressApp(size_t slot, RECT anchor)
+{
+    const size_t appIdx = slot < appSlots_.size() ? appSlots_[slot].appIndex : slot;
+    if (appIdx >= apps_.size())
+        return;
+    const PinnedApp& app = apps_[appIdx];
+    // A messenger kept in the tray wants OpenExisting on one click, not the
+    // tray's single/double gesture. Other apps still use their tray icon:
+    // WorkBuddy and DeepSeek Harness are opened by their tray record, not by
+    // launching the path (only a launcher for an already running app).
+    if (MessengerOfProgram(app.path) == Messenger::None)
+        if (const auto tray = TrayForSlot(slot); tray && onTrayClick) {
+            onTrayClick(*tray, anchor, false);
+            return;
+        }
+    if (onApp)
+        onApp(app);
+}
+
 // A right-hand entry: its panel opens below it.
 void MenuBar::Press(int index)
 {
@@ -959,23 +978,10 @@ void MenuBar::Press(int index)
     const std::wstring key = items_[size_t(index)].key;
     const RECT anchor = EntryRect(key);
     if (key.starts_with(L"#app:")) {
-        const size_t slot = std::stoul(key.substr(5));
-        const size_t appIdx = slot < appSlots_.size() ? appSlots_[slot].appIndex : slot;
-        if (appIdx >= apps_.size())
-            return;
-        const PinnedApp& app = apps_[appIdx];
-        // A messenger kept in the tray wants OpenExisting on one click, not the
-        // tray's single/double gesture. Other apps still use their tray icon:
-        // WorkBuddy and DeepSeek Harness are opened by their tray record, not
-        // by launching the path (which is only a launcher for an already running app).
-        if (MessengerOfProgram(app.path) == Messenger::None)
-            if (const auto tray = TrayForSlot(slot); tray && onTrayClick) {
-                onTrayClick(*tray, anchor, false);
-                return;
-            }
-        if (onApp)
-            onApp(app);
-    } else if (key == L"#atrium" && onAtrium)
+        PressApp(std::stoul(key.substr(5)), anchor);
+        return;
+    }
+    if (key == L"#atrium" && onAtrium)
         onAtrium();
     else if (key == L"#settings" && onSettings)
         onSettings();

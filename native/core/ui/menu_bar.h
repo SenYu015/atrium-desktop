@@ -257,6 +257,7 @@ private:
     void UpdateHoverTip();
     std::wstring HoverTipTextFor(size_t itemIndex) const;
     void Press(int index);
+    void PressApp(size_t slot, RECT anchor);
     std::wstring Clock() const;
     float TextWidth(const std::wstring& s, bool bold) const; // DIP
     bool Shows(const wchar_t* id) const;

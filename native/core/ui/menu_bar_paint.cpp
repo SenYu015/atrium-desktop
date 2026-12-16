@@ -5,6 +5,7 @@
 #include "render/ime_glyph_data.h"
 #include "render/ui_font.h"
 #include "render/wifi_glyph.h"
+#include "shell/messengers.h"
 #include "shell/tray_model.h"
 #include "ui/popup_theme.h"
 #include "ui/widget_faces.h"
@@ -958,14 +959,22 @@ void MenuBar::Press(int index)
     const std::wstring key = items_[size_t(index)].key;
     const RECT anchor = EntryRect(key);
     if (key.starts_with(L"#app:")) {
-        // A left click on a kept app opens its window, not its tray icon's menu:
-        // a messenger in the tray needs OpenExisting (one click, not the tray's
-        // double), and a window already known to TaskModel is raised directly
-        // instead of taking the slower tray IPC round trip.
         const size_t slot = std::stoul(key.substr(5));
         const size_t appIdx = slot < appSlots_.size() ? appSlots_[slot].appIndex : slot;
-        if (appIdx < apps_.size() && onApp)
-            onApp(apps_[appIdx]);
+        if (appIdx >= apps_.size())
+            return;
+        const PinnedApp& app = apps_[appIdx];
+        // A messenger kept in the tray wants OpenExisting on one click, not the
+        // tray's single/double gesture. Other apps still use their tray icon:
+        // WorkBuddy and DeepSeek Harness are opened by their tray record, not
+        // by launching the path (which is only a launcher for an already running app).
+        if (MessengerOfProgram(app.path) == Messenger::None)
+            if (const auto tray = TrayForSlot(slot); tray && onTrayClick) {
+                onTrayClick(*tray, anchor, false);
+                return;
+            }
+        if (onApp)
+            onApp(app);
     } else if (key == L"#atrium" && onAtrium)
         onAtrium();
     else if (key == L"#settings" && onSettings)

@@ -642,8 +642,20 @@ private:
                 QqMusicSeek(action.positionUs);
             break;
         }
-        case MediaCommand::Like: LikeTrack(PlayerOf(active.appId)); break;
-        case MediaCommand::Lyrics: ToggleLyrics(PlayerOf(active.appId)); break;
+        case MediaCommand::Like:
+            if (ActivatePlayerApp(active.appId))
+                LikeTrack(PlayerOf(active.appId));
+            else
+                Log(L"media: like shortcut skipped, %s is not in front", active.appId.c_str());
+            break;
+        case MediaCommand::Lyrics:
+            // The chord is global only while the player registered it. Focus the
+            // player first so an unregistered shortcut can never reach WeChat.
+            if (ActivatePlayerApp(active.appId))
+                ToggleLyrics(PlayerOf(active.appId));
+            else
+                Log(L"media: lyrics shortcut skipped, %s is not in front", active.appId.c_str());
+            break;
         case MediaCommand::NextSession: cycleBy(1); break;
         case MediaCommand::ActivateApp: ActivatePlayerApp(active.appId); break;
         }

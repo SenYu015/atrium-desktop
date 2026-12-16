@@ -103,10 +103,10 @@ HWND FindHiddenAppWindow(const std::wstring& targetFolded, const std::wstring& t
 
 } // namespace
 
-void ActivatePlayerApp(const std::wstring& appId)
+bool ActivatePlayerApp(const std::wstring& appId)
 {
     if (appId.empty())
-        return;
+        return false;
     FindWindowCtx ctx{FoldCase(appId), ExeStemFolded(appId), nullptr};
     EnumWindows(EnumAppWindowProc, reinterpret_cast<LPARAM>(&ctx));
     HWND hwnd = ctx.found;
@@ -127,7 +127,7 @@ void ActivatePlayerApp(const std::wstring& appId)
         SetForegroundWindow(hwnd);
         if (GetForegroundWindow() != hwnd)
             SwitchToThisWindow(hwnd, TRUE);
-        return;
+        return GetForegroundWindow() == hwnd;
     }
     std::wstring target = isPackaged ? std::wstring{} : FindRunningProcessImage(ctx.targetFolded, ctx.targetStem);
     if (FoldCase(target).find(L"\\windowsapps\\") != std::wstring::npos)
@@ -138,7 +138,7 @@ void ActivatePlayerApp(const std::wstring& appId)
             req.target = appId;
             req.kind = LaunchTargetKind::AppUserModelId;
         } else if (isPackaged) {
-            return;
+            return false;
         } else {
             req.target = appId;
             req.kind = LaunchTargetKind::Executable;
@@ -151,6 +151,7 @@ void ActivatePlayerApp(const std::wstring& appId)
     req.privilege = LaunchPrivilege::ShellDefault;
     req.noAsync = true;
     ShellLaunch(req);
+    return false; // a fresh process cannot be trusted with a global key yet
 }
 
 std::wstring ResolveAppName(const std::wstring& appId, std::unordered_map<std::wstring, std::wstring>& cache)

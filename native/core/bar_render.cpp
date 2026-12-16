@@ -29,7 +29,8 @@ constexpr DWORD kStaleMs = 2000; // present at least this often (echo filter cap
 constexpr double kDegradeWorkMs = 10.0;
 constexpr double kRestoreWorkMs = 6.0;
 constexpr int kDegradeAfterFrames = 4;
-constexpr int kRestoreAfterFrames = 20;
+constexpr int kRestoreAfterFrames = 120;          // ~2 s of clean frames at 60 fps
+constexpr DWORD kDegradedHoldMs = 2000;           // never flap back within 2 s
 constexpr double kDegradedFrameIntervalMs = 33.0; // 30 fps backdrop presents
 
 struct RenderMinuteStats {
@@ -511,8 +512,9 @@ struct BarRender {
         if (!degraded_ && slowFrames_ >= kDegradeAfterFrames) {
             degraded_ = true;
             fastFrames_ = 0;
+            degradedAtMs_ = GetTickCount64();
             Log(L"render: adaptive quality lowered after %.1f ms frames; 30 fps backdrop, ink readback paused", workMs);
-        } else if (degraded_ && fastFrames_ >= kRestoreAfterFrames) {
+        } else if (degraded_ && fastFrames_ >= kRestoreAfterFrames && GetTickCount64() - degradedAtMs_ >= kDegradedHoldMs) {
             degraded_ = false;
             slowFrames_ = 0;
             Log(L"render: adaptive quality restored after %.1f ms frames", workMs);
@@ -953,6 +955,7 @@ struct BarRender {
     bool panelsMoving = false, barOwed = false, paused = false, anyScreenPaused = false, wasHidden = false;
     bool degraded_ = false;       // busy-machine quality: 30 fps backdrop, no new ink readback
     int slowFrames_ = 0, fastFrames_ = 0;
+    ULONGLONG degradedAtMs_ = 0;  // hold the degraded state long enough to be useful
     ULONGLONG duplicationRetryAtMs = 0;
     bool duplicationRetryLogged = false;
     bool genieActive = false;

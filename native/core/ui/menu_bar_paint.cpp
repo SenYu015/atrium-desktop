@@ -957,12 +957,12 @@ void MenuBar::Press(int index)
         return;
     const std::wstring key = items_[size_t(index)].key;
     const RECT anchor = EntryRect(key);
-    if (key.starts_with(L"#app:")) { // its tray icon's click when it has one, as in the tray; else the app
+    if (key.starts_with(L"#app:")) {
+        // A left click on a kept app opens its window, not its tray icon's menu:
+        // a messenger in the tray needs OpenExisting (one click, not the tray's
+        // double), and a window already known to TaskModel is raised directly
+        // instead of taking the slower tray IPC round trip.
         const size_t slot = std::stoul(key.substr(5));
-        if (const auto tray = TrayForSlot(slot); tray && onTrayClick) {
-            onTrayClick(*tray, anchor, false);
-            return;
-        }
         const size_t appIdx = slot < appSlots_.size() ? appSlots_[slot].appIndex : slot;
         if (appIdx < apps_.size() && onApp)
             onApp(apps_[appIdx]);

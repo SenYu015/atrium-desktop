@@ -149,6 +149,7 @@
     "winKeyStart": {"type": "bool", "default": false},
     "remoteVisible": {"type": "bool", "default": false},
     "remoteAuto": {"type": "bool", "default": true},
+    "gpuPreference": {"type": "enum", "default": "auto", "values": ["auto", "power", "high"], "fallback": "auto"},
     "pauseDuringGames": {"type": "bool", "default": false},
     "winNumbers": {"type": "bool", "default": false},
     "startOnLogin": {"type": "bool", "default": true},

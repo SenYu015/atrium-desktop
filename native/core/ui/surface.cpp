@@ -983,9 +983,11 @@ void Surface::Present()
             wchar_t title[64] = {};
             GetWindowTextW(hwnd_, title, 64);
             double span = end - burst_.start;
+            const double fps = span > 0 ? 1000.0 * burst_.frames / span : 0.0;
+            const double gap = std::max(burst_.maxGap, end - burst_.last);
+            const double paint = std::max(burst_.maxPaint, ms);
             Log(L"surface: %s animated %d frames in %.0f ms (%.0f fps), longest gap %.1f ms, slowest paint %.1f ms, text max %.1f ms", title,
-                burst_.frames + 1, span, span > 0 ? 1000.0 * burst_.frames / span : 0.0, std::max(burst_.maxGap, end - burst_.last),
-                std::max(burst_.maxPaint, ms), burst_.maxText);
+                burst_.frames + 1, span, fps, gap, paint, burst_.maxText);
         }
         burst_ = Burst{};
     }

@@ -43,6 +43,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include <thread>
 #include <vector>
 
@@ -444,7 +445,8 @@ private:
     int rise_ = 0;        // how far magnified or hopping icons reach above the shape
     int radius_ = 0;
     bool regionExtended_ = false;
-    std::map<std::wstring, double> bounces_; // key -> start (ClockMs)
+    std::map<std::wstring, double> bounces_;  // key -> start (ClockMs)
+    std::unordered_set<std::wstring> launchWaiting_; // bounces that end when the app's window appears
     std::map<HWND, GlassPanel> panels_;
     // Stacking guard.
     HWINEVENTHOOK hooks_[3]{};

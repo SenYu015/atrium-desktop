@@ -398,10 +398,22 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
 {
     int dragIndex = -1;
     const std::vector<int> order = BuildDragOrder(m.shownApps, dragging_, dragKey_, dragInsert_, items_, dragIndex);
-    // Launch feedback is one 480 ms hop.
+    // A cold launch hops until its window appears or the cap is reached; other
+    // launch feedback is the one 480 ms hop.
     const double now = ClockMs();
-    for (auto it = bounces_.begin(); it != bounces_.end();)
-        it = now - it->second > 480 ? bounces_.erase(it) : std::next(it);
+    for (auto it = bounces_.begin(); it != bounces_.end();) {
+        const bool waiting = launchWaiting_.contains(it->first);
+        const auto task = std::ranges::find_if(items_, [&](const TaskItem& t) { return t.key == it->first; });
+        const bool appeared = waiting && task != items_.end() && !task->windows.empty();
+        const double cap = waiting ? kBounceMaxMs : kBounceHopMs;
+        if (appeared || now - it->second > cap) {
+            if (appeared)
+                Log(L"bar: launch feedback stopped for %s (window appeared after %.0f ms)", it->first.c_str(), now - it->second);
+            launchWaiting_.erase(it->first);
+            it = bounces_.erase(it);
+        } else
+            it = std::next(it);
+    }
 
     BarScene scene = InitLayoutScene(target, m);
     hits_.clear();
@@ -476,8 +488,10 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         it.active = t.active;
         it.attention = t.attention;
         it.badge = settings_.barBadges ? t.badge : 0;
-        if (auto b = bounces_.find(t.key); b != bounces_.end())
+        if (auto b = bounces_.find(t.key); b != bounces_.end()) {
             it.bounceMs = b->second;
+            it.bounceWaitWindow = launchWaiting_.contains(t.key);
+        }
         ResolveTaskIcon(t, iconPx, keep, it);
         scene.items.push_back(std::move(it));
         int hl = appsLeft + k * m.pitch - m.gap / 2;

@@ -27,7 +27,7 @@ constexpr float kSlideRate = 14;
 // An app asking for attention: its plate pulses kAlertPulseMs (once each kAlertPeriodMs), then stays lit.
 constexpr double kAlertPulseMs = 4000, kAlertPeriodMs = 1000;
 // One hop: launch feedback, and kAlertHops of them for an app asking for attention.
-constexpr double kHopMs = 480;
+constexpr double kHopMs = kBounceHopMs;
 constexpr int kAlertHops = 3;
 
 D2D1_COLOR_F BarMixColor(float dark, D2D1_COLOR_F d, D2D1_COLOR_F l)
@@ -227,12 +227,14 @@ bool StepItemHop(const BarScene& scene, const SceneItem& item, double alertSince
 {
     hop = 0;
     bool moving = false;
-    // Launch: one soft hop (v0.9.8; it was up to four, each lower). It leaves and lands
-    // without a jolt (sin², no speed at either end), whatever the app does meanwhile.
+    // Launch: a soft hop (sin², no jolt at either end). A cold launch keeps
+    // hopping until its window appears; another instance of a running app hops
+    // once, as before.
     if (item.bounceMs > 0) {
         const double t = nowMs - item.bounceMs;
-        if (t >= 0 && t < kHopMs) {
-            const float sn = std::sin(std::numbers::pi_v<float> * float(t / kHopMs));
+        if (t >= 0 && (t < kHopMs || (item.bounceWaitWindow && t < kBounceMaxMs))) {
+            const double phase = item.bounceWaitWindow ? std::fmod(t, kHopMs) : t;
+            const float sn = std::sin(std::numbers::pi_v<float> * float(phase / kHopMs));
             hop = sn * sn;
             moving = true;
         }

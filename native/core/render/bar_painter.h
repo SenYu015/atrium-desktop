@@ -31,6 +31,11 @@
 
 namespace atrium {
 
+// One launch hop, and the cap for a cold launch kept hopping until its window
+// appears (a launch that fails must not bounce forever).
+constexpr double kBounceHopMs = 480;
+constexpr double kBounceMaxMs = 5000;
+
 struct Readback;
 struct Settings;
 
@@ -46,6 +51,7 @@ struct SceneItem {
     std::optional<Icon> symbol; // an Atrium icon instead of an image (bar entries)
     int badge = 0;             // > 0: count badge on the icon (unread notifications)
     double bounceMs = 0;       // ClockMs() when a launch bounce started; 0 = none
+    bool bounceWaitWindow = false; // keep hopping until the app's window appears
 };
 
 struct BarScene {

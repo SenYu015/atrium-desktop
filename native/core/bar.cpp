@@ -576,7 +576,14 @@ void Bar::ActivateIndex(int index)
 void Bar::Bounce(const std::wstring& key)
 {
     Log(L"bar: bounce %s", key.c_str());
-    double now = ClockMs();
+    const double now = ClockMs();
+    // A cold launch keeps hopping until its window shows up (as in the macOS
+    // Dock); a second instance of a running app gets the one short hop.
+    const auto t = std::ranges::find_if(items_, [&](const TaskItem& i) { return i.key == key; });
+    if (t != items_.end() && t->windows.empty())
+        launchWaiting_.insert(key);
+    else
+        launchWaiting_.erase(key);
     bounces_[key] = now;
     for (auto& it : scene_.items)
         if (it.key == key)

@@ -3,6 +3,7 @@
 #include "bar.h"
 
 #include "clock.h"
+#include "log.h"
 #include "render/ui_font.h"
 #include "shell/shell_taskbar.h"
 

@@ -200,18 +200,26 @@ void CalendarPanel::PaintMonthGrid(Canvas& c, const Theme& t, D2D1_RECT_F card, 
                wd >= 5 ? t.subtext : t.faint, DWRITE_FONT_WEIGHT_NORMAL, 1);
     }
     const float e = motion::EaseOut(float((c.now - monthMs_) / kMonthMs));
-    if (e < 1)
+    // A real month change slides and fades the grid; opening with direction 0
+    // has identity alpha/offset/scale, so its frame is already final. Requesting
+    // more frames there only repaints 42 cells unchanged for ~260 ms.
+    const bool sliding = monthDir_ != 0 && e < 1;
+    if (sliding)
         c.Continue();
     const float gridTop = top + kWeekH;
-    c.Clip(D2D1::RectF(0, gridTop - 2, w, gridTop + 6 * kCellH + 4));
-    c.BeginGroup(monthDir_ ? e : 1, 1, w / 2, gridTop + 3 * kCellH, float(monthDir_) * 28 * (1 - e), 0);
+    if (sliding)
+        c.Clip(D2D1::RectF(0, gridTop - 2, w, gridTop + 6 * kCellH + 4));
+    if (sliding)
+        c.BeginGroup(e, 1, w / 2, gridTop + 3 * kCellH, float(monthDir_) * 28 * (1 - e), 0);
     for (size_t i = 0; i < days_.size(); ++i) {
         const size_t col = i % 7, row = i / 7;
         const float x = kPad + float(col) * cellW, y = gridTop + float(row) * kCellH;
         PaintDayCell(c, t, now, i, D2D1::RectF(x + 2, y + 2, x + cellW - 2, y + kCellH - 2));
     }
-    c.EndGroup();
-    c.Unclip();
+    if (sliding) {
+        c.EndGroup();
+        c.Unclip();
+    }
 }
 
 void CalendarPanel::PaintMonthFooter(Canvas& c, const Theme& t, D2D1_RECT_F card)

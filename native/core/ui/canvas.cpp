@@ -15,6 +15,7 @@
 #include <d2d1effects.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -407,6 +408,11 @@ void Canvas::Text(const std::wstring& s, D2D1_RECT_F r, float size, D2D1_COLOR_F
 {
     if (s.empty() || !s_.dwrite_)
         return;
+    const auto textStart = std::chrono::steady_clock::now();
+    struct TextTimer {
+        std::chrono::steady_clock::time_point start;
+        ~TextTimer() { g_paintTextUs += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count(); }
+    } timer{textStart};
     D2D1_COLOR_F haloInk;
     c = InkAt(r, c, haloInk);
     if (IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), align, wrap)) {

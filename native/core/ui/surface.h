@@ -36,6 +36,11 @@
 
 namespace atrium {
 
+// Per-paint text cost accumulator (microseconds, UI thread only). Read and
+// cleared around each Surface paint so the animation log can show how much of
+// a frame is text layout/rasterisation.
+inline thread_local double g_paintTextUs = 0;
+
 // A piece of glass in a popup: content coordinates, DIP.
 struct ShapeDip {
     D2D1_RECT_F rect;
@@ -300,6 +305,7 @@ private:
     struct Burst {
         double start = 0, last = 0, maxGap = 0, maxPaint = 0;
         int frames = 0;
+        double maxText = 0;
     } burst_;
     double shownMs_ = 0;
     RECT rect_{};            // content, screen px

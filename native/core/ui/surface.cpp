@@ -905,6 +905,7 @@ void Surface::PaintFrame()
     if (paint) {
         float inset = float(InsetPx());
         d2d_->SetTransform(D2D1::Matrix3x2F::Translation(inset, inset));
+        g_paintTextUs = 0;
         Canvas c(*this, d2d_.get(), scale_);
         c.now = ClockMs();
         SetupCanvasInk(c);
@@ -974,6 +975,7 @@ void Surface::Present()
             burst_ = Burst{end, end, 0, 0, 0};
         burst_.maxGap = std::max(burst_.maxGap, end - burst_.last);
         burst_.maxPaint = std::max(burst_.maxPaint, ms);
+        burst_.maxText = std::max(burst_.maxText, g_paintTextUs / 1000.0);
         burst_.last = end;
         ++burst_.frames;
     } else if (burst_.frames) {
@@ -981,8 +983,9 @@ void Surface::Present()
             wchar_t title[64] = {};
             GetWindowTextW(hwnd_, title, 64);
             double span = end - burst_.start;
-            Log(L"surface: %s animated %d frames in %.0f ms (%.0f fps), longest gap %.1f ms, slowest paint %.1f ms", title, burst_.frames + 1, span,
-                span > 0 ? 1000.0 * burst_.frames / span : 0.0, std::max(burst_.maxGap, end - burst_.last), std::max(burst_.maxPaint, ms));
+            Log(L"surface: %s animated %d frames in %.0f ms (%.0f fps), longest gap %.1f ms, slowest paint %.1f ms, text max %.1f ms", title,
+                burst_.frames + 1, span, span > 0 ? 1000.0 * burst_.frames / span : 0.0, std::max(burst_.maxGap, end - burst_.last),
+                std::max(burst_.maxPaint, ms), burst_.maxText);
         }
         burst_ = Burst{};
     }

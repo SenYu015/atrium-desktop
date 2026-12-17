@@ -405,7 +405,7 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
     for (auto it = bounces_.begin(); it != bounces_.end();) {
         const bool waiting = launchWaiting_.contains(it->first);
         const auto task = std::ranges::find_if(items_, [&](const TaskItem& t) { return t.key == it->first; });
-        const bool appeared = waiting && task != items_.end() && !task->windows.empty();
+        const bool appeared = waiting && task != items_.end() && HasVisibleWindow(*task);
         const double cap = waiting ? kBounceMaxMs : kBounceHopMs;
         if (appeared || now - it->second > cap) {
             if (appeared)

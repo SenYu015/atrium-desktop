@@ -568,7 +568,7 @@ void Bar::ActivateIndex(int index)
         return;
     const TaskItem& t = items_[size_t(index)];
     Log(L"bar: app %d by the keyboard (%s)", index + 1, t.name.c_str());
-    if (t.windows.empty())
+    if (!HasVisibleWindow(t))
         Bounce(t.key);
     onActivate(std::wstring(t.key)); // the copy: activating may change the items
 }
@@ -580,14 +580,18 @@ void Bar::Bounce(const std::wstring& key)
     // A cold launch keeps hopping until its window shows up (as in the macOS
     // Dock); a second instance of a running app gets the one short hop.
     const auto t = std::ranges::find_if(items_, [&](const TaskItem& i) { return i.key == key; });
-    if (t != items_.end() && t->windows.empty())
+    const bool coldLaunch = t != items_.end() && !HasVisibleWindow(*t);
+    if (coldLaunch)
         launchWaiting_.insert(key);
     else
         launchWaiting_.erase(key);
     bounces_[key] = now;
-    for (auto& it : scene_.items)
-        if (it.key == key)
+    for (auto& it : scene_.items) {
+        if (it.key == key) {
             it.bounceMs = now;
+            it.bounceWaitWindow = coldLaunch; // set here: no relayout may follow during a cold launch
+        }
+    }
     Publish();
 }
 

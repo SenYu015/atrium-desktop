@@ -42,12 +42,20 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <ranges>
 #include <string>
 #include <unordered_set>
 #include <thread>
 #include <vector>
 
 namespace atrium {
+
+// A tray-resident app can hold hidden HWNDs well before its real window shows.
+// Launch feedback treats "no visible window" as a cold start.
+inline bool HasVisibleWindow(const TaskItem& t)
+{
+    return std::ranges::any_of(t.windows, [](HWND h) { return IsWindow(h) != FALSE && IsWindowVisible(h) != FALSE; });
+}
 
 inline int ChooseAutoBarRoomWidth(int currentRoomW, int barW, int maxW, int step)
 {

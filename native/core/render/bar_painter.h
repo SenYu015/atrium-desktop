@@ -34,7 +34,7 @@ namespace atrium {
 // One launch hop, and the cap for a cold launch kept hopping until its window
 // appears (a launch that fails must not bounce forever).
 constexpr double kBounceHopMs = 480;
-constexpr double kBounceMaxMs = 5000;
+constexpr double kBounceMaxMs = 30000; // slow Electron cold starts; stop if no window by then
 
 struct Readback;
 struct Settings;

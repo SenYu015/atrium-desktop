@@ -238,7 +238,7 @@ void Bar::HandleButtonUp(UINT m, WPARAM w, POINT pt)
             ShowPreviewFor(key))
             return;
         // Starting an app (or another instance) hops its icon, as in the macOS Dock.
-        if (t != items_.end() && (launch || t->windows.empty()))
+        if (t != items_.end() && (launch || !HasVisibleWindow(*t)))
             Bounce(key);
         (launch ? onLaunch : onActivate)(key);
     }

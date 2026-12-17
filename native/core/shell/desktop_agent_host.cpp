@@ -42,6 +42,8 @@ constexpr UINT kMsgTraySnapshot = WM_APP + 2;
 constexpr UINT kMsgTrayYield = WM_APP + 3;
 constexpr UINT kMsgRunTasks = WM_APP + 4;
 constexpr UINT kMsgDropPollStart = WM_APP + 5;
+constexpr UINT kMsgSyncDropHook = WM_APP + 6;
+constexpr UINT kMsgStopDropHook = WM_APP + 7;
 constexpr UINT_PTR kDropPollTimerId = 1;
 constexpr UINT kDropPollMs = 25;
 constexpr UINT_PTR kWatchdogTimerId = 2;
@@ -333,30 +335,22 @@ private:
         else
             KillTimer(hostHwnd_, kDropPollTimerId);
     }
+    // Install/uninstall happens on a dedicated thread whose only job is the
+    // hook message loop. A low-level hook's callback runs on the installing
+    // thread; keeping the host UI thread free means a slow tray snapshot or
+    // STA task cannot delay the callback and stall the whole desktop's mouse.
     void SyncDropHook(bool needHook)
     {
-        if (needHook == (dropMouseHook_ != nullptr))
+        if (needHook == (dropHookTarget_.load(std::memory_order_acquire) != FALSE))
             return;
-        const DWORD tid = GetCurrentThreadId();
-        if (needHook) {
-            if (!hostHwnd_)
-                return;
-            {
-                std::lock_guard lock(g_dropHookMutex);
-                g_dropHookApps[tid] = hostHwnd_;
-            }
-            dropMouseHook_ = SetWindowsHookExW(WH_MOUSE_LL, DropMouseHookProc, GetModuleHandleW(nullptr), 0);
-            if (!dropMouseHook_) {
-                std::lock_guard lock(g_dropHookMutex);
-                g_dropHookApps.erase(tid);
-            }
-        } else {
-            UnhookWindowsHookEx(dropMouseHook_);
-            dropMouseHook_ = nullptr;
-            std::lock_guard lock(g_dropHookMutex);
-            g_dropHookApps.erase(tid);
-        }
+        if (!hostHwnd_)
+            return;
+        dropHookTarget_.store(needHook ? TRUE : FALSE, std::memory_order_release);
+        const DWORD tid = dropHookThreadId_.load(std::memory_order_acquire);
+        if (tid)
+            PostThreadMessageW(tid, kMsgSyncDropHook, 0, 0);
     }
+    void DropHookLoop();
     void OnDropPollTimer();
     void OnWatchdogTimer()
     {
@@ -433,8 +427,10 @@ private:
     std::optional<DequeuedEvtPush> queuedSnapshot_;
     AgentEventMessage queuedYield_;
     uint64_t evtQueueSeq_ = 0, snapshotQueueSeq_ = 0, yieldQueueSeq_ = 0, dragLeaveQueueSeq_ = 0;
-    HHOOK dropMouseHook_ = nullptr;
-    std::thread cmdThread_, evtPushThread_;
+    std::atomic<HHOOK> dropMouseHook_{nullptr};
+    std::atomic<DWORD> dropHookThreadId_{0};
+    std::atomic<long> dropHookTarget_{FALSE};
+    std::thread dropHookThread_, cmdThread_, evtPushThread_;
 };
 
 // OLE IDropTarget implementation for desktop agent drop-bar overlay windows.
@@ -545,6 +541,13 @@ void DesktopAgentHostApp::Cleanup()
     if (evtPushThread_.joinable())
         evtPushThread_.join();
     DestroyAllOverlays();
+    // Wake the hook thread if it is idle in GetMessage, let it uninstall, and
+    // join before the host window goes away.
+    const DWORD hookTid = dropHookThreadId_.load(std::memory_order_acquire);
+    if (hookTid)
+        PostThreadMessageW(hookTid, kMsgStopDropHook, 0, 0);
+    if (dropHookThread_.joinable())
+        dropHookThread_.join();
     trayHost_.reset();
     if (hostHwnd_) {
         KillTimer(hostHwnd_, kWatchdogTimerId);
@@ -566,6 +569,62 @@ void DesktopAgentHostApp::DestroyAllOverlays()
     overlays_.clear();
 }
 
+void DesktopAgentHostApp::DropHookLoop()
+{
+    dropHookThreadId_.store(GetCurrentThreadId(), std::memory_order_release);
+    HHOOK installed = nullptr;
+    DWORD installedTid = 0;
+    auto uninstall = [&] {
+        if (installed) {
+            UnhookWindowsHookEx(installed);
+            installed = nullptr;
+        }
+        if (installedTid) {
+            std::lock_guard lock(g_dropHookMutex);
+            g_dropHookApps.erase(installedTid);
+            installedTid = 0;
+        }
+        dropMouseHook_.store(nullptr, std::memory_order_release);
+    };
+    auto install = [&] {
+        if (installed || !hostHwnd_)
+            return;
+        const DWORD tid = GetCurrentThreadId();
+        {
+            std::lock_guard lock(g_dropHookMutex);
+            g_dropHookApps[tid] = hostHwnd_;
+        }
+        installed = SetWindowsHookExW(WH_MOUSE_LL, DropMouseHookProc, GetModuleHandleW(nullptr), 0);
+        if (installed) {
+            installedTid = tid;
+            dropMouseHook_.store(installed, std::memory_order_release);
+        } else {
+            std::lock_guard lock(g_dropHookMutex);
+            g_dropHookApps.erase(tid);
+        }
+    };
+    // Applies the state requested by the host thread. The callback now runs on
+    // this loop, which never runs a tray snapshot or any other heavy work.
+    auto apply = [&] {
+        if (dropHookTarget_.load(std::memory_order_acquire) != FALSE)
+            install();
+        else
+            uninstall();
+    };
+
+    MSG msg{};
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // create this thread's message queue
+    apply(); // a request may have arrived before this thread was ready
+    while (!quitRequested_.load(std::memory_order_acquire) && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kMsgSyncDropHook || msg.message == kMsgStopDropHook)
+            apply();
+        if (msg.message == kMsgStopDropHook)
+            break;
+    }
+    uninstall();
+    dropHookThreadId_.store(0, std::memory_order_release);
+}
+
 int DesktopAgentHostApp::Run()
 {
     if (!corePid_ || !quitEvent_ || FAILED(OleInitialize(nullptr)))
@@ -573,6 +632,7 @@ int DesktopAgentHostApp::Run()
     int exitCode = 1;
     if (VerifyCoreProcessIdentity() && InitWindows()) {
         exitCode = 0;
+        dropHookThread_ = std::thread([this] { DropHookLoop(); });
         evtPushThread_ = std::thread([this] { EvtPushLoop(); });
         cmdThread_ = std::thread([this] { CmdServerLoop(); });
         if (options_.onReadyForTest)
@@ -1048,7 +1108,7 @@ bool DesktopAgentHostApp::SyncDropBars(const std::vector<AgentBarRect>& bars)
         SyncDropHook(true);
         const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) < 0) || (GetAsyncKeyState(VK_RBUTTON) < 0);
         const bool anyInDrag = std::ranges::any_of(overlays_, [](const auto& kv) { return kv.second.target && kv.second.target->inDrag; });
-        if (!dropMouseHook_ || buttonDown || anyInDrag)
+        if (!dropMouseHook_.load(std::memory_order_acquire) || buttonDown || anyInDrag)
             SetDropTimer(true);
     }
     return allOk;
@@ -1082,7 +1142,7 @@ void DesktopAgentHostApp::OnDropPollTimer()
             anyInDrag = true;
         SetOverlayTransparent(ov, !(cursorIn && externalDrag));
     }
-    if (dropMouseHook_ && !buttonDown && !anyInDrag)
+    if (dropMouseHook_.load(std::memory_order_acquire) && !buttonDown && !anyInDrag)
         SetDropTimer(false);
 }
 
